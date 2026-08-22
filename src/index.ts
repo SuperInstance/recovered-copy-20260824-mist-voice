@@ -242,6 +242,36 @@ export default {
       });
     }
 
+    // ---------------- GET /bank/:name (asset bank — render-once, serve-forever) --
+    // Pre-rendered voice/SFX/ambient bank (local Piper + WebAudio synth
+    // masters, uploaded via `wrangler r2 object put`). Objects live under
+    // bank/ in the cache bucket; served immutable with CORS.
+    const bank = url.pathname.match(/^\/bank(?:\/([^\/]+\.\w+))?$/);
+    if (bank && request.method === 'GET') {
+      if (!bank[1]) {
+        const listing = await env.CACHE.list({ prefix: 'bank/', limit: 1000 });
+        return json({
+          bank: listing.objects.map(o => ({
+            name: o.key.replace(/^bank\//, ''),
+            bytes: o.size,
+            url: `/bank/${o.key.replace(/^bank\//, '')}`,
+          })),
+          truncated: listing.truncated,
+        });
+      }
+      const name = bank[1].replace(/[^\w.\-]/g, '');
+      if (name !== bank[1]) return json({ error: 'invalid name' }, 400);
+      const obj = await env.CACHE.get(`bank/${name}`);
+      if (!obj) return json({ error: 'not found', name }, 404);
+      const bytes = new Uint8Array(await obj.arrayBuffer());
+      return new Response(bytes.buffer as ArrayBuffer, {
+        headers: {
+          'Content-Type': sniffContentType(bytes), 'X-Cache': 'BANK',
+          'Cache-Control': 'public, max-age=31536000, immutable', ...CORS,
+        },
+      });
+    }
+
     // ---------------- GET /stats ----------------
     if (url.pathname === '/stats' && request.method === 'GET') {
       const totals = await env.DB.prepare(
@@ -282,6 +312,8 @@ export default {
           'POST /describe': { body: { prompt: 'string' }, returns: 'image bytes (flux-1-schnell, cache-first)' },
           'GET /stats': 'ledger: entries, hits, bytes per kind + recent items',
           'GET /media/:kind/:hash': 'fetch a cached artifact directly',
+          'GET /bank': 'list the pre-rendered asset bank (voices/SFX/ambients)',
+          'GET /bank/:name': 'fetch one bank asset (immutable, CORS-enabled)',
         },
         voices: Object.fromEntries(Object.entries(VOICES).map(([k, v]) => [k, v.label])),
         note: 'Aura-2 has no emotion parameter; emotion participates in the cache key for future models.',
