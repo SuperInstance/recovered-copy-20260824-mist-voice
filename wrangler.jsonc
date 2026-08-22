@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mist-voice",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "ai": {
+    "binding": "AI"
+  },
+  "r2_buckets": [
+    {
+      "binding": "CACHE",
+      "bucket_name": "mist-voice-cache"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "INDEX",
+      "id": "dfbc294d445e4e6fbb5f2731246a9340"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mist-voice-db",
+      "database_id": "be654b24-8a8b-433e-99e8-f8bd527c8556"
+    }
+  ]
+}
